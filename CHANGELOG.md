@@ -1,0 +1,12 @@
+# Changelog
+
+One chapter per released version. The release workflow takes the lines starting with `- ` as the text of the file on CurseForge.
+
+## 0.1.0
+
+- First release, for WoW Forever.
+- A window for your focus target (`/focus`) with its mana bar and an optional percentage.
+- The bar is blue, yellow below 50 % and red below 25 %; both thresholds can be changed.
+- Hint with a sound while the focus target is drinking (only while you are not in combat).
+- Aggro warning, blinking and/or with a sound. While you are not in combat, a hit on the focus target warns instead.
+- The window can be moved, resized and locked. Options with `/ho` or the gear button.

@@ -1,0 +1,8 @@
+# Local working notes, throwaway test addon, tool settings
+/changelog/
+/spike/
+/.claude/
+
+# Output of the packaging step
+/stage/
+.release/

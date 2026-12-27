@@ -1,0 +1,75 @@
+name: release
+
+# Tag vX.Y.Z (X.Y.Z = ## Version: of the .toc) -> the BigWigs packager uploads the addon to CurseForge.
+# A manual start (workflow_dispatch) only makes the package (dry run: nothing is uploaded) and keeps it as an artifact to look at.
+# Only the upload step has the CurseForge token (secret CURSEFORGE); nothing here may write to the repository.
+# The staged folder is a small Git repository of its own (the packager wants a checkout and reads the version from its tag).
+# Every action is pinned to a commit (the version is in the comment).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Stage the addon (a tag must be v<version of the .toc>)
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=HealObserver
+          toc="addon/$name/$name.toc"
+          version=$(sed -n 's/^## Version:[[:space:]]*//p' "$toc" | tr -d '\r')
+          [ -n "$version" ] || { echo "error: no '## Version:' line in $toc"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            [ "$GITHUB_REF_NAME" = "v$version" ] || { echo "error: tag $GITHUB_REF_NAME != v$version (the version of the .toc)"; exit 1; }
+            grep -Eq '^## X-Curse-Project-ID:[[:space:]]*[0-9]+' "$toc" || { echo "error: no '## X-Curse-Project-ID:' in $toc, nothing would be uploaded"; exit 1; }
+          fi
+          lines=$(tr -d '\r' < CHANGELOG.md | awk -v v="$version" '/^## /{inside = ($2 == v); next} inside && /^- /')
+          [ -n "$lines" ] || { echo "error: CHANGELOG.md has no chapter '## $version' with lines '- ...'"; exit 1; }
+
+          dest="stage/$name"
+          rm -rf stage
+          mkdir -p stage
+          cp -r "addon/$name" "$dest"
+          cp LICENSE "$dest/LICENSE"
+          printf '# %s %s\n\n%s\n' "$name" "$version" "$lines" > "$dest/CHANGELOG.md"
+          printf 'package-as: %s\n\nmanual-changelog:\n  filename: CHANGELOG.md\n  markup-type: markdown\n' "$name" > "$dest/.pkgmeta"
+
+          quiet=(-c user.name=release -c user.email=release@invalid -c commit.gpgsign=false -c tag.gpgsign=false -c core.autocrlf=false)
+          git -C "$dest" init -q
+          git -C "$dest" "${quiet[@]}" add -A
+          git -C "$dest" "${quiet[@]}" commit -q -m "$name $version"
+          git -C "$dest" "${quiet[@]}" tag -a "$version" -m "$name $version"
+      - name: Package without uploading (manual start)
+        if: github.event_name != 'push'
+        uses: BigWigsMods/packager@e50a250f8705041e40f2fa1ddcb280a686d65aa0 # v2.6.1
+        with:
+          pandoc: "false"
+          args: -d -t stage/HealObserver
+      - name: Check the CurseForge token
+        if: github.event_name == 'push'
+        env:
+          CF_API_TOKEN: ${{ secrets.CURSEFORGE }}
+        run: '[ -n "$CF_API_TOKEN" ] || { echo "error: the secret CURSEFORGE is empty, nothing would be uploaded"; exit 1; }'
+      - name: Package and upload to CurseForge (tag)
+        if: github.event_name == 'push'
+        uses: BigWigsMods/packager@e50a250f8705041e40f2fa1ddcb280a686d65aa0 # v2.6.1
+        with:
+          pandoc: "false"
+          args: -t stage/HealObserver
+        env:
+          CF_API_TOKEN: ${{ secrets.CURSEFORGE }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: addon-package
+          retention-days: 7
+          if-no-files-found: error
+          include-hidden-files: true
+          path: stage/HealObserver/.release/*.zip
