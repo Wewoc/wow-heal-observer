@@ -44,7 +44,7 @@ Not tried yet: the warning outside your own combat, the two separate aggro switc
 
 ## Releasing (maintainer)
 
-1. Put the CurseForge project id into `addon/HealObserver/HealObserver.toc` as `## X-Curse-Project-ID: <id>` and add the repository secret `CURSEFORGE` (CurseForge API token).
+1. Put the CurseForge project id into `addon/HealObserver/HealObserver.toc` as `## X-Curse-Project-ID: <id>` and add the repository secret `CURSEFORGEHO` (CurseForge API token).
 2. Raise `## Version:` in the `.toc` and add the chapter `## <version>` to `CHANGELOG.md`.
 3. Dry run: *Actions → release → Run workflow*. Nothing is uploaded; look into the artifact `addon-package`.
 4. Release: push the annotated tag `v<version>`.

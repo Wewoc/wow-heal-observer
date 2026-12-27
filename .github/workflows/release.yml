@@ -2,7 +2,7 @@ name: release
 
 # Tag vX.Y.Z (X.Y.Z = ## Version: of the .toc) -> the BigWigs packager uploads the addon to CurseForge.
 # A manual start (workflow_dispatch) only makes the package (dry run: nothing is uploaded) and keeps it as an artifact to look at.
-# Only the upload step has the CurseForge token (secret CURSEFORGE); nothing here may write to the repository.
+# Only the upload step has the CurseForge token (secret CURSEFORGEHO); nothing here may write to the repository.
 # The staged folder is a small Git repository of its own (the packager wants a checkout and reads the version from its tag).
 # Every action is pinned to a commit (the version is in the comment).
 on:
@@ -56,8 +56,8 @@ jobs:
       - name: Check the CurseForge token
         if: github.event_name == 'push'
         env:
-          CF_API_TOKEN: ${{ secrets.CURSEFORGE }}
-        run: '[ -n "$CF_API_TOKEN" ] || { echo "error: the secret CURSEFORGE is empty, nothing would be uploaded"; exit 1; }'
+          CF_API_TOKEN: ${{ secrets.CURSEFORGEHO }}
+        run: '[ -n "$CF_API_TOKEN" ] || { echo "error: the secret CURSEFORGEHO is empty, nothing would be uploaded"; exit 1; }'
       - name: Package and upload to CurseForge (tag)
         if: github.event_name == 'push'
         uses: BigWigsMods/packager@e50a250f8705041e40f2fa1ddcb280a686d65aa0 # v2.6.1
@@ -65,7 +65,7 @@ jobs:
           pandoc: "false"
           args: -t stage/HealObserver
         env:
-          CF_API_TOKEN: ${{ secrets.CURSEFORGE }}
+          CF_API_TOKEN: ${{ secrets.CURSEFORGEHO }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: addon-package
