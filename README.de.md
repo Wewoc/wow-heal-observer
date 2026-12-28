@@ -38,9 +38,7 @@ WoW Forever verbirgt viele Kampfwerte vor Addons („secret values“). HealObse
 
 ## Stand
 
-Auf WoW Forever im Spiel ausprobiert: Fenster, Manabalken, Prozentwert, Farben, Trink-Hinweis, Ziehen, Größe, Fixieren, Optionen und die Aggro-Warnung im Kampf.
-
-Noch nicht ausprobiert: die Warnung außerhalb des eigenen Kampfs, die zwei getrennten Aggro-Häkchen, Rot unter 25 %, Dungeons und herbeigezaubertes Wasser. Andere Spielversionen werden nicht unterstützt.
+Auf WoW Forever im Spiel ausprobiert, auch in einem Dungeon: Fenster, Manabalken, Prozentwert, alle drei Farben, Trink-Hinweis (auch mit herbeigezaubertem Wasser), Ziehen, Größe, Fixieren, Optionen, beide Aggro-Häkchen und die Aggro-Warnung im und außerhalb des eigenen Kampfs. Andere Spielversionen werden nicht unterstützt.
 
 ## Lizenz
 

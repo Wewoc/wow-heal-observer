@@ -38,9 +38,7 @@ WoW Forever hides many combat values from addons ("secret values"). HealObserver
 
 ## Status
 
-Tried in the game on WoW Forever: window, mana bar, percentage, colors, drinking hint, moving, resizing, locking, options and the aggro warning while in combat.
-
-Not tried yet: the warning outside your own combat, the two separate aggro switches, the red color below 25 %, dungeons, and drinking conjured water. Other game versions are not supported.
+Tried in the game on WoW Forever, including a dungeon run: window, mana bar, percentage, all three colors, drinking hint (also with conjured water), moving, resizing, locking, options, both aggro switches, and the aggro warning inside and outside your own combat. Other game versions are not supported.
 
 ## Releasing (maintainer)
 
