@@ -2,16 +2,18 @@
 
 *[Deutsche Version](README.de.md)*
 
-A small addon for **WoW Forever** that keeps your healer in view. Set your healer as focus target (`/focus`) and a window shows their mana, tells you when they drink and warns you when they are attacked. Made for tanks, useful for anyone who waits for another player's mana.
+A small addon for **WoW Forever** that keeps your healer in view. Set your healer as focus target (`/focus`) or choose them in your group (`/ho watch`), and a window shows their mana, tells you when they drink and warns you when they are attacked. Made for tanks, useful for anyone who waits for another player's mana.
 
 ## Features
 
-- **Mana bar** of the focus target, with an optional percentage.
-- **Color thresholds:** blue, yellow below 50 %, red below 25 %. Both values can be changed.
+- **Mana bar** of the watched player, with an optional percentage.
+- **Color thresholds:** blue, yellow below 50 %, red below 25 %. Both values can be changed, each color can be switched off.
+- **Blinking:** optionally a blue border blinks below the red threshold (off by default).
 - **Drinking hint:** blue frame, cup icon and a sound while the focus target drinks.
 - **Aggro warning:** blinking red frame and a sound, each can be switched off.
 - **Your layout:** drag the window, resize it at the lower right corner, lock it with the lock button.
-- The window only appears while you have a focus target.
+- The window only appears while there is someone to watch.
+- A page under *Options > AddOns* explains the commands.
 - English and German.
 
 ## Installation
@@ -23,7 +25,9 @@ Copy the folder `HealObserver` into `World of Warcraft/_forever_/Interface/AddOn
 | What | How |
 |---|---|
 | Watch a player | target them and type `/focus` |
-| Stop watching | `/clearfocus` |
+| Stop watching the focus | `/clearfocus` |
+| Watch a group member without focus | target them and type `/ho watch` |
+| End that choice | `/ho watch` without a target |
 | Options | `/ho`, `/healobserver` or the gear button |
 | Lock or unlock the window | lock button in the upper right corner |
 
@@ -31,14 +35,16 @@ Copy the folder `HealObserver` into `World of Warcraft/_forever_/Interface/AddOn
 
 WoW Forever hides many combat values from addons ("secret values"). HealObserver can show them but cannot evaluate them. Therefore:
 
-- **No sound at the mana thresholds.** The bar changes color, but the addon never learns the value.
+- **No sound at the mana thresholds.** The bar changes color and can blink, but the addon never learns the value.
 - **No tracking of mana potions or their cooldown.**
 - **Drinking is only detected while you are not in combat.**
 - **Real aggro is only known in a fight you are part of.** Outside it, the warning means "the focus target takes damage" and stays for 5 seconds after the last hit, so falling or a damage over time effect triggers it too.
 
+`/ho watch` only finds players of your own group of five.
+
 ## Status
 
-Tried in the game on WoW Forever, including a dungeon run: window, mana bar, percentage, all three colors, drinking hint (also with conjured water), moving, resizing, locking, options, both aggro switches, and the aggro warning inside and outside your own combat. Other game versions are not supported.
+Tried in the game on WoW Forever, including a dungeon run: window, mana bar, percentage, all three colors, drinking hint (also with conjured water), moving, resizing, locking, options, both aggro switches, and the aggro warning inside and outside your own combat. New in 0.2.0: switching the thresholds, the blinking and `/ho watch` have been tried outside dungeons; `/ho watch` in a dungeon and the drinking hint for a player chosen with it are not tested yet. Other game versions are not supported.
 
 ## Releasing (maintainer)
 

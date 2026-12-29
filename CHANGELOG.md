@@ -2,6 +2,13 @@
 
 One chapter per released version. The release workflow takes the lines starting with `- ` as the text of the file on CurseForge.
 
+## 0.2.0
+
+- `/ho watch`: watch a group member without using your focus target.
+- The yellow and the red threshold can each be switched off.
+- New, off by default: a blue blinking border below the red threshold.
+- A page under Options > AddOns explains the commands.
+
 ## 0.1.0
 
 - First release, for WoW Forever.

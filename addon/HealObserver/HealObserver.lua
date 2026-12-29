@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 Wewoc (github.com/wewoc)
--- HealObserver: shows the mana of the focus target (WoW Forever).
+-- HealObserver: shows the mana of the focus target or of a chosen group member (WoW Forever).
 -- Mana values are secret on this client: they are handed to the game's own widgets and never compared or calculated with.
 -- The buffs of the focus can only be read outside combat, so drinking is only reported there.
 
@@ -10,18 +10,42 @@ local DRINK_SPELL = 430                          -- "Drink", for its name in the
 local TEXT = (GetLocale() == "deDE")
     and { drinking = "TRINKT", options = "HealObserver Optionen", yellow = "Gelb unter", red = "Rot unter",
         percent = "Prozentwert anzeigen", aggroBlink = "Aggro: blinken", aggroSound = "Aggro: Ton",
-        defaults = "Standardwerte" }
+        defaults = "Standardwerte", blink = "blinken", watching = "beobachtet %s.", watchEnd = "Auswahl beendet, es gilt wieder /focus.",
+        notInGroup = "Das Ziel ist kein Mitglied deiner Gruppe.", openOptions = "Optionen öffnen",
+        help = { "Zeigt das Mana deines Heilers: dein Fokusziel oder ein gewähltes Gruppenmitglied.",
+            "|cffffd100Befehle|r",
+            "/focus : das aktuelle Ziel beobachten",
+            "/clearfocus : Fokus aufheben",
+            "/ho watch : das Gruppenmitglied im Ziel beobachten, ohne den Fokus zu belegen",
+            "/ho watch ohne Ziel : diese Auswahl beenden, es gilt wieder der Fokus",
+            "/ho oder /healobserver : Optionen",
+            "|cffffd100Fenster|r",
+            "Ziehen verschiebt es, die Ecke unten rechts ändert die Größe.",
+            "Das Schloss fixiert es, das Zahnrad öffnet die Optionen." } }
     or { drinking = "DRINKING", options = "HealObserver Options", yellow = "Yellow below", red = "Red below",
         percent = "Show percent", aggroBlink = "Aggro: blink", aggroSound = "Aggro: sound",
-        defaults = "Defaults" }
+        defaults = "Defaults", blink = "blink", watching = "watching %s.", watchEnd = "selection ended, /focus applies again.",
+        notInGroup = "The target is not a member of your group.", openOptions = "Open options",
+        help = { "Shows your healer's mana: your focus target or a chosen group member.",
+            "|cffffd100Commands|r",
+            "/focus : watch the current target",
+            "/clearfocus : clear the focus",
+            "/ho watch : watch the targeted group member, leaving your focus free",
+            "/ho watch without a target : end this selection, the focus applies again",
+            "/ho or /healobserver : options",
+            "|cffffd100Window|r",
+            "Drag to move it, use the lower right corner to resize it.",
+            "The lock button fixes it, the gear button opens the options." } }
 
-local DEFAULTS = { yellow = 50, red = 25, showPercent = true, aggroBlink = true, aggroSound = true }
+local DEFAULTS = { yellowOn = true, redOn = true, redBlink = false, yellow = 50, red = 25, showPercent = true, aggroBlink = true, aggroSound = true }
 local HIT_SECONDS = 5                            -- how long one hit on the focus keeps the warning up
 
+local unit = "focus"                             -- whom the window shows: "focus" or "party1" to "party4"
 local inCombat = false
 local drinking = false
 local drinkNames = { ["Drink"] = true, ["Trinken"] = true }
 local curve
+local blinkCurve
 
 local function IsSecret(v)
     return type(issecretvalue) == "function" and issecretvalue(v) and true or false
@@ -49,7 +73,7 @@ local bar = CreateFrame("StatusBar", nil, window)
 bar:SetPoint("TOPLEFT", 8, -28)                 -- below the title; grows with the window
 bar:SetPoint("BOTTOMRIGHT", -8, 8)
 bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-bar:SetStatusBarColor(0.2, 0.4, 1)               -- stays if the client offers no color curve
+bar:SetStatusBarColor(0.2, 0.4, 1)               -- stays without a color curve
 
 local percent = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 percent:SetPoint("CENTER")
@@ -167,13 +191,66 @@ end)
 -- Mana
 ---------------------------------------------------------------------------
 
-local function BuildCurve()                      -- red below the lower threshold, yellow below the upper one, mana blue above
+-- Blinking blue border inside the window below the red threshold. The game picks the visibility from the
+-- secret mana value; the addon only blinks the frame and never learns whether anything is visible.
+local low = CreateFrame("Frame", nil, window)
+low:SetAllPoints()
+low:Hide()
+local lowEdges = {}
+
+local function LowEdge(point, otherPoint, width, height)
+    local line = low:CreateTexture(nil, "OVERLAY")
+    line:SetColorTexture(1, 1, 1, 1)
+    line:SetVertexColor(0, 0, 0, 0)
+    line:SetPoint(point)
+    line:SetPoint(otherPoint)
+    if width then line:SetWidth(width) end
+    if height then line:SetHeight(height) end
+    lowEdges[#lowEdges + 1] = line
+end
+LowEdge("TOPLEFT", "TOPRIGHT", nil, 4)
+LowEdge("BOTTOMLEFT", "BOTTOMRIGHT", nil, 4)
+LowEdge("TOPLEFT", "BOTTOMLEFT", 4, nil)
+LowEdge("TOPRIGHT", "BOTTOMRIGHT", 4, nil)
+
+local lowTime = 0
+low:SetScript("OnUpdate", function(self, elapsed)
+    lowTime = lowTime + elapsed
+    self:SetAlpha((lowTime * 2) % 1 < 0.5 and 1 or 0.1)
+end)
+
+local function BuildBlinkCurve()                 -- transparent above the red threshold
+    local db = HealObserverDB
+    if not db.redBlink then return nil end
     local ok, result = pcall(function()
+        local blue, clear = CreateColor(0.2, 0.7, 1, 1), CreateColor(0, 0, 0, 0)  -- blue: red is the aggro warning
         local c = C_CurveUtil.CreateColorCurve()
         c:SetType(Enum.LuaCurveType.Step)
-        c:AddPoint(0, CreateColor(1, 0.1, 0.1, 1))
-        c:AddPoint(HealObserverDB.red / 100, CreateColor(1, 0.85, 0, 1))
-        c:AddPoint(HealObserverDB.yellow / 100, CreateColor(0.2, 0.4, 1, 1))
+        c:AddPoint(0, blue)
+        c:AddPoint(db.red / 100, clear)
+        return c
+    end)
+    return ok and result or nil
+end
+
+local function UpdateBlink()
+    local ok = blinkCurve and not drinking and pcall(function()    -- the drink hint takes this place
+        local color = UnitPowerPercent(unit, MANA, false, blinkCurve)
+        for _, line in ipairs(lowEdges) do line:SetVertexColor(color:GetRGBA()) end
+    end)
+    if ok then low:Show() else low:Hide() end
+end
+
+local function BuildCurve()                      -- only the thresholds switched on change the color, mana blue otherwise
+    local db = HealObserverDB
+    if not (db.yellowOn or db.redOn) then return nil end
+    local ok, result = pcall(function()
+        local red, yellow, blue = CreateColor(1, 0.1, 0.1, 1), CreateColor(1, 0.85, 0, 1), CreateColor(0.2, 0.4, 1, 1)
+        local c = C_CurveUtil.CreateColorCurve()
+        c:SetType(Enum.LuaCurveType.Step)
+        c:AddPoint(0, db.redOn and red or yellow)
+        if db.redOn then c:AddPoint(db.red / 100, db.yellowOn and yellow or blue) end
+        if db.yellowOn then c:AddPoint(db.yellow / 100, blue) end
         return c
     end)
     return ok and result or nil
@@ -181,18 +258,19 @@ end
 
 local function UpdateMana()
     pcall(function()
-        bar:SetMinMaxValues(0, UnitPowerMax("focus", MANA))
-        bar:SetValue(UnitPower("focus", MANA))
+        bar:SetMinMaxValues(0, UnitPowerMax(unit, MANA))
+        bar:SetValue(UnitPower(unit, MANA))
     end)
     pcall(function()
-        percent:SetFormattedText("%.0f%%", UnitPowerPercent("focus", MANA, false, CurveConstants and CurveConstants.ScaleTo100))
+        percent:SetFormattedText("%.0f%%", UnitPowerPercent(unit, MANA, false, CurveConstants and CurveConstants.ScaleTo100))
     end)
     if curve then
         pcall(function()
-            local color = UnitPowerPercent("focus", MANA, false, curve)
+            local color = UnitPowerPercent(unit, MANA, false, curve)
             bar:GetStatusBarTexture():SetVertexColor(color:GetRGBA())
         end)
     end
+    UpdateBlink()
 end
 
 ---------------------------------------------------------------------------
@@ -247,7 +325,7 @@ end
 -- Status 2 and 3 mean an enemy has the unit as its target. A secret or missing status never warns.
 -- The game gives threat only for a fight the player is part of. Outside it a hit on the focus counts instead.
 local function FocusIsAttacked()
-    local ok, status = pcall(UnitThreatSituation, "focus")
+    local ok, status = pcall(UnitThreatSituation, unit)
     if ok and not IsSecret(status) and type(status) == "number" and status >= 2 then return true end
     return not inCombat and GetTime() < hitUntil
 end
@@ -262,7 +340,7 @@ end
 ---------------------------------------------------------------------------
 
 local options = CreateFrame("Frame", "HealObserverOptions", UIParent)
-options:SetSize(260, 246)
+options:SetSize(260, 262)
 options:SetPoint("CENTER", 0, -40)
 options:SetFrameStrata("DIALOG")
 options:SetClampedToScreen(true)
@@ -313,29 +391,45 @@ local function Slider(top, lowest, highest, onChange)
     return slider
 end
 
-local yellowSlider = Slider(-50, 10, 95, function(value)
+local yellowSlider = Slider(-58, 10, 95, function(value)
     HealObserverDB.yellow = value
     if HealObserverDB.red >= value then HealObserverDB.red = value - 5 end
 end)
-local redSlider = Slider(-95, 5, 90, function(value)
+local redSlider = Slider(-112, 5, 90, function(value)
     HealObserverDB.red = value
     if HealObserverDB.yellow <= value then HealObserverDB.yellow = value + 5 end
 end)
 
+local function ThresholdCheck(top, slider)       -- the slider's caption sits beside the box that switches it
+    local box = CreateFrame("CheckButton", nil, options, "UICheckButtonTemplate")
+    box:SetPoint("TOPLEFT", 16, top)
+    slider.label:ClearAllPoints()
+    slider.label:SetPoint("LEFT", box, "RIGHT", 4, 0)
+    return box
+end
+local yellowCheck = ThresholdCheck(-28, yellowSlider)
+local redCheck = ThresholdCheck(-82, redSlider)
+
+local redBlinkCheck = CreateFrame("CheckButton", nil, options, "UICheckButtonTemplate")
+redBlinkCheck:SetPoint("TOPLEFT", 164, -82)
+local blinkText = redBlinkCheck:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+blinkText:SetPoint("LEFT", redBlinkCheck, "RIGHT", 4, 0)
+blinkText:SetText(TEXT.blink)
+
 local check = CreateFrame("CheckButton", nil, options, "UICheckButtonTemplate")
-check:SetPoint("TOPLEFT", 16, -122)
+check:SetPoint("TOPLEFT", 16, -138)
 local checkText = check:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 checkText:SetPoint("LEFT", check, "RIGHT", 4, 0)
 checkText:SetText(TEXT.percent)
 
 local aggroCheck = CreateFrame("CheckButton", nil, options, "UICheckButtonTemplate")
-aggroCheck:SetPoint("TOPLEFT", 16, -150)
+aggroCheck:SetPoint("TOPLEFT", 16, -166)
 local aggroText = aggroCheck:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 aggroText:SetPoint("LEFT", aggroCheck, "RIGHT", 4, 0)
 aggroText:SetText(TEXT.aggroBlink)
 
 local soundCheck = CreateFrame("CheckButton", nil, options, "UICheckButtonTemplate")
-soundCheck:SetPoint("TOPLEFT", 16, -178)
+soundCheck:SetPoint("TOPLEFT", 16, -194)
 local soundText = soundCheck:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 soundText:SetPoint("LEFT", soundCheck, "RIGHT", 4, 0)
 soundText:SetText(TEXT.aggroSound)
@@ -350,6 +444,13 @@ function Apply()                                 -- widgets, curve and window fo
     refreshing = true
     yellowSlider:SetValue(db.yellow)
     redSlider:SetValue(db.red)
+    yellowCheck:SetChecked(db.yellowOn)
+    redCheck:SetChecked(db.redOn)
+    redBlinkCheck:SetChecked(db.redBlink)
+    for slider, on in pairs({ [yellowSlider] = db.yellowOn, [redSlider] = db.redOn or db.redBlink }) do
+        if on then slider:Enable() else slider:Disable() end    -- a threshold without color and blinking is greyed out
+        slider:SetAlpha(on and 1 or 0.4)
+    end
     check:SetChecked(db.showPercent)
     aggroCheck:SetChecked(db.aggroBlink)
     soundCheck:SetChecked(db.aggroSound)
@@ -359,11 +460,16 @@ function Apply()                                 -- widgets, curve and window fo
     redSlider.label:SetText(TEXT.red .. " " .. db.red .. " %")
     if db.showPercent then percent:Show() else percent:Hide() end
     curve = BuildCurve()
+    blinkCurve = BuildBlinkCurve()
+    if not curve then bar:SetStatusBarColor(0.2, 0.4, 1) end    -- takes back the last warning color
     UpdateMana()
 end
 
 local function LoadSettings()                    -- anything missing or impossible becomes the default
     local db = HealObserverDB
+    for _, key in ipairs({ "yellowOn", "redOn", "redBlink" }) do
+        if type(db[key]) ~= "boolean" then db[key] = DEFAULTS[key] end
+    end
     if type(db.showPercent) ~= "boolean" then db.showPercent = DEFAULTS.showPercent end
     for _, key in ipairs({ "aggroBlink", "aggroSound" }) do
         if type(db[key]) ~= "boolean" then
@@ -378,6 +484,18 @@ local function LoadSettings()                    -- anything missing or impossib
     Apply()
 end
 
+yellowCheck:SetScript("OnClick", function(self)
+    HealObserverDB.yellowOn = self:GetChecked() and true or false
+    Apply()
+end)
+redCheck:SetScript("OnClick", function(self)
+    HealObserverDB.redOn = self:GetChecked() and true or false
+    Apply()
+end)
+redBlinkCheck:SetScript("OnClick", function(self)
+    HealObserverDB.redBlink = self:GetChecked() and true or false
+    Apply()
+end)
 check:SetScript("OnClick", function(self)
     HealObserverDB.showPercent = self:GetChecked() and true or false
     Apply()
@@ -405,10 +523,6 @@ gear:SetPoint("TOPRIGHT", -26, -6)
 gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
 gear:SetScript("OnClick", ToggleOptions)
 
-SLASH_HEALOBSERVER1 = "/ho"
-SLASH_HEALOBSERVER2 = "/healobserver"
-SlashCmdList.HEALOBSERVER = ToggleOptions
-
 ---------------------------------------------------------------------------
 -- Drinking
 ---------------------------------------------------------------------------
@@ -416,7 +530,7 @@ SlashCmdList.HEALOBSERVER = ToggleOptions
 local function FocusIsDrinking()
     if inCombat then return false end
     for index = 1, 40 do
-        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, "focus", index, "HELPFUL")
+        local ok, aura = pcall(C_UnitAuras.GetAuraDataByIndex, unit, index, "HELPFUL")
         if not ok or IsSecret(aura) or type(aura) ~= "table" then return false end
         local name = aura.name
         if not IsSecret(name) and name and drinkNames[name] then return true end
@@ -430,6 +544,7 @@ local function SetDrinking(now)
         pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959, "Master")
     end
     drinking = now
+    UpdateBlink()
     if now then                                  -- the cup and word take the place of the name
         hint:Show()
         title:Hide()
@@ -444,7 +559,7 @@ end
 ---------------------------------------------------------------------------
 
 local function Refresh()
-    local exists = UnitExists("focus")
+    local exists = UnitExists(unit)
     if IsSecret(exists) or not exists then
         SetDrinking(false)
         SetAggro(false)
@@ -452,7 +567,7 @@ local function Refresh()
         return
     end
     window:Show()
-    local name = UnitName("focus")               -- may be secret: handed to the widget, never looked at
+    local name = UnitName(unit)                  -- may be secret: handed to the widget, never looked at
     pcall(title.SetText, title, name)
     UpdateMana()
     UpdateAggro()
@@ -469,11 +584,124 @@ window:SetScript("OnUpdate", function(_, elapsed)    -- runs only while the wind
 end)
 
 local events = CreateFrame("Frame")
+
+---------------------------------------------------------------------------
+-- Whom to watch
+---------------------------------------------------------------------------
+
+-- "/ho watch" remembers a group member by name; without one, or while that player is not in the
+-- group, the focus target is shown. An addon cannot set the focus itself.
+local UNIT_EVENTS = { "UNIT_AURA", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_COMBAT", "UNIT_POWER_FREQUENT", "UNIT_MAXPOWER" }
+
+local function RegisterUnit()
+    for _, event in ipairs(UNIT_EVENTS) do
+        events:UnregisterEvent(event)
+        events:RegisterUnitEvent(event, unit)
+    end
+end
+
+local function FullName(token)                   -- nil if the game gives no readable name
+    local ok, name, realm = pcall(UnitName, token)
+    if not ok or IsSecret(name) or type(name) ~= "string" then return nil end
+    if not IsSecret(realm) and type(realm) == "string" and realm ~= "" then name = name .. "-" .. realm end
+    return name
+end
+
+local function FindInGroup(wanted)
+    for index = 1, 4 do
+        local token = "party" .. index
+        local exists = UnitExists(token)
+        if not IsSecret(exists) and exists then
+            local name = FullName(token)
+            if name == wanted then return token end
+            if not name and token == unit then return token end     -- a hidden name does not end the watch
+        end
+    end
+end
+
+local function Retarget()
+    local wanted = HealObserverDB.watch
+    local found = wanted and FindInGroup(wanted) or "focus"
+    if found == unit then return end
+    if found == "focus" or unit == "focus" then SetDrinking(false) end    -- another player; a new group slot is not
+    SetAggro(false)
+    hitUntil = 0
+    unit = found
+    RegisterUnit()
+end
+
+local function Say(message)
+    print("|cff33ccffHealObserver|r " .. message)
+end
+
+local function Watch()
+    local exists = UnitExists("target")
+    local name = nil
+    if not IsSecret(exists) and exists then
+        name = FullName("target")
+        if not name or not FindInGroup(name) then return Say(TEXT.notInGroup) end
+    end
+    HealObserverDB.watch = name                  -- no target ends the selection
+    SetDrinking(false)
+    SetAggro(false)
+    hitUntil = 0
+    Retarget()
+    Refresh()
+    Say(name and TEXT.watching:format(name) or TEXT.watchEnd)
+end
+
+SLASH_HEALOBSERVER1 = "/ho"
+SLASH_HEALOBSERVER2 = "/healobserver"
+SlashCmdList.HEALOBSERVER = function(message)
+    if string.lower(message or ""):match("^%s*watch%s*$") then Watch() else ToggleOptions() end
+end
+
+---------------------------------------------------------------------------
+-- Help page in the game's addon settings
+---------------------------------------------------------------------------
+
+local function BuildHelp()                       -- only explains; the options stay in their own window
+    if type(Settings) ~= "table" or not Settings.RegisterCanvasLayoutCategory then return end
+    local panel = CreateFrame("Frame", nil, UIParent)
+    panel:Hide()
+
+    local head = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    head:SetPoint("TOPLEFT", 16, -16)
+    head:SetText("HealObserver")
+
+    local above = head
+    for index, text in ipairs(TEXT.help) do
+        local line = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+        line:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, (index == 1 or text:find("|c", 1, true)) and -18 or -7)
+        line:SetPoint("RIGHT", panel, "RIGHT", -16, 0)
+        line:SetJustifyH("LEFT")
+        line:SetText(text)
+        above = line
+    end
+
+    local open = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+    open:SetSize(160, 24)
+    open:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -22)
+    open:SetText(TEXT.openOptions)
+    open:SetScript("OnClick", function()
+        options:Show()
+        options:Raise()
+    end)
+
+    panel.OnCommit, panel.OnDefault, panel.OnRefresh = function() end, function() end, function() end
+    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(panel, "HealObserver"))
+end
+
+---------------------------------------------------------------------------
+-- Event handling
+---------------------------------------------------------------------------
+
 events:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == "HealObserver" then
             RestorePlace()
             LoadSettings()
+            pcall(BuildHelp)                     -- without the page everything else still works
         end
         return
     elseif event == "PLAYER_REGEN_DISABLED" then
@@ -483,9 +711,13 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
     elseif event == "PLAYER_ENTERING_WORLD" then
         inCombat = InCombatLockdown() and true or false
         curve = curve or BuildCurve()
+        Retarget()
         local ok, name = pcall(C_Spell.GetSpellName, DRINK_SPELL)
         if ok and not IsSecret(name) and name then drinkNames[name] = true end
+    elseif event == "GROUP_ROSTER_UPDATE" or event == "UNIT_NAME_UPDATE" then
+        Retarget()
     elseif event == "PLAYER_FOCUS_CHANGED" then
+        if unit ~= "focus" then return end
         SetDrinking(false)
         SetAggro(false)
         hitUntil = 0
@@ -503,13 +735,10 @@ events:SetScript("OnEvent", function(_, event, arg1, arg2)
 end)
 
 events:RegisterEvent("ADDON_LOADED")
-events:RegisterUnitEvent("UNIT_NAME_UPDATE", "focus")
+events:RegisterEvent("UNIT_NAME_UPDATE")        -- any unit: the watched player's name may arrive late
+events:RegisterEvent("GROUP_ROSTER_UPDATE")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_FOCUS_CHANGED")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
-events:RegisterUnitEvent("UNIT_AURA", "focus")
-events:RegisterUnitEvent("UNIT_THREAT_SITUATION_UPDATE", "focus")
-events:RegisterUnitEvent("UNIT_COMBAT", "focus")
-events:RegisterUnitEvent("UNIT_POWER_FREQUENT", "focus")
-events:RegisterUnitEvent("UNIT_MAXPOWER", "focus")
+RegisterUnit()
