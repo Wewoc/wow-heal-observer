@@ -1,8 +1,8 @@
-## Interface: 16001
+## Interface: 16001, 120107
 ## Title: HealObserver
 ## Notes: Mana of your healer at a glance, with a hint while they are drinking
 ## Notes-deDE: Mana deines Heilers im Blick, mit Hinweis beim Trinken
-## Version: 0.2.0
+## Version: 0.2.1
 ## Author: Wewoc
 ## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1909145

@@ -2,6 +2,10 @@
 
 One chapter per released version. The release workflow takes the lines starting with `- ` as the text of the file on CurseForge.
 
+## 0.2.1
+
+- Now also listed for Retail (12.1.7).
+
 ## 0.2.0
 
 - `/ho watch`: watch a group member without using your focus target.

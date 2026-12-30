@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Copyright (C) 2026 Wewoc (github.com/wewoc)
--- HealObserver: shows the mana of the focus target or of a chosen group member (WoW Forever).
+-- HealObserver: shows the mana of the focus target or of a chosen group member (WoW Forever and Retail).
 -- Mana values are secret on this client: they are handed to the game's own widgets and never compared or calculated with.
 -- The buffs of the focus can only be read outside combat, so drinking is only reported there.
 

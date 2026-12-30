@@ -2,7 +2,7 @@
 
 *[Deutsche Version](README.de.md)*
 
-A small addon for **WoW Forever** that keeps your healer in view. Set your healer as focus target (`/focus`) or choose them in your group (`/ho watch`), and a window shows their mana, tells you when they drink and warns you when they are attacked. Made for tanks, useful for anyone who waits for another player's mana.
+A small addon for **WoW Forever** and **Retail** that keeps your healer in view. Set your healer as focus target (`/focus`) or choose them in your group (`/ho watch`), and a window shows their mana, tells you when they drink and warns you when they are attacked. Made for tanks, useful for anyone who waits for another player's mana.
 
 ## Features
 
@@ -18,7 +18,7 @@ A small addon for **WoW Forever** that keeps your healer in view. Set your heale
 
 ## Installation
 
-Copy the folder `HealObserver` into `World of Warcraft/_forever_/Interface/AddOns/` and restart the game.
+Copy the folder `HealObserver` into `World of Warcraft/_forever_/Interface/AddOns/` (Retail: `_retail_`) and restart the game.
 
 ## Usage
 
@@ -33,7 +33,7 @@ Copy the folder `HealObserver` into `World of Warcraft/_forever_/Interface/AddOn
 
 ## What the game does not allow
 
-WoW Forever hides many combat values from addons ("secret values"). HealObserver can show them but cannot evaluate them. Therefore:
+The game (Forever and Retail) hides many combat values from addons ("secret values"). HealObserver can show them but cannot evaluate them. Therefore:
 
 - **No sound at the mana thresholds.** The bar changes color and can blink, but the addon never learns the value.
 - **No tracking of mana potions or their cooldown.**
@@ -44,7 +44,7 @@ WoW Forever hides many combat values from addons ("secret values"). HealObserver
 
 ## Status
 
-Tried in the game on WoW Forever, including a dungeon run: window, mana bar, percentage, all three colors, drinking hint (also with conjured water), moving, resizing, locking, options, both aggro switches, and the aggro warning inside and outside your own combat. New in 0.2.0: switching the thresholds, the blinking and `/ho watch` have been tried outside dungeons; `/ho watch` in a dungeon and the drinking hint for a player chosen with it are not tested yet. Other game versions are not supported.
+Tried in the game on WoW Forever, including a dungeon run: window, mana bar, percentage, all three colors, drinking hint (also with conjured water), moving, resizing, locking, options, both aggro switches, and the aggro warning inside and outside your own combat. New in 0.2.0: switching the thresholds, the blinking and `/ho watch` have been tried outside dungeons; `/ho watch` in a dungeon and the drinking hint for a player chosen with it are not tested yet. On Retail 12.1.7, version 0.2.0 was tried in the game and worked without problems. Other game versions are not supported.
 
 ## Releasing (maintainer)
 

@@ -2,7 +2,7 @@
 
 *[English version](README.md)*
 
-Ein kleines Addon für **WoW Forever**, mit dem du deinen Heiler im Blick behältst. Wähle ihn als Fokusziel (`/focus`) oder in deiner Gruppe (`/ho watch`), und ein Fenster zeigt sein Mana, meldet, wenn er trinkt, und warnt, wenn er angegriffen wird. Gedacht für Tanks, nützlich für alle, die auf das Mana eines Mitspielers warten.
+Ein kleines Addon für **WoW Forever** und **Retail**, mit dem du deinen Heiler im Blick behältst. Wähle ihn als Fokusziel (`/focus`) oder in deiner Gruppe (`/ho watch`), und ein Fenster zeigt sein Mana, meldet, wenn er trinkt, und warnt, wenn er angegriffen wird. Gedacht für Tanks, nützlich für alle, die auf das Mana eines Mitspielers warten.
 
 ## Funktionen
 
@@ -18,7 +18,7 @@ Ein kleines Addon für **WoW Forever**, mit dem du deinen Heiler im Blick behäl
 
 ## Installation
 
-Den Ordner `HealObserver` nach `World of Warcraft/_forever_/Interface/AddOns/` kopieren und das Spiel neu starten.
+Den Ordner `HealObserver` nach `World of Warcraft/_forever_/Interface/AddOns/` (Retail: `_retail_`) kopieren und das Spiel neu starten.
 
 ## Bedienung
 
@@ -33,7 +33,7 @@ Den Ordner `HealObserver` nach `World of Warcraft/_forever_/Interface/AddOns/` k
 
 ## Was das Spiel nicht erlaubt
 
-WoW Forever verbirgt viele Kampfwerte vor Addons („secret values“). HealObserver kann sie anzeigen, aber nicht auswerten. Deshalb:
+Das Spiel (Forever und Retail) verbirgt viele Kampfwerte vor Addons („secret values“). HealObserver kann sie anzeigen, aber nicht auswerten. Deshalb:
 
 - **Kein Ton bei den Manaschwellen.** Der Balken wechselt die Farbe und kann blinken, das Addon erfährt den Wert aber nie.
 - **Kein Tracking von Manatränken und ihrer Abklingzeit.**
@@ -44,7 +44,7 @@ WoW Forever verbirgt viele Kampfwerte vor Addons („secret values“). HealObse
 
 ## Stand
 
-Auf WoW Forever im Spiel ausprobiert, auch in einem Dungeon: Fenster, Manabalken, Prozentwert, alle drei Farben, Trink-Hinweis (auch mit herbeigezaubertem Wasser), Ziehen, Größe, Fixieren, Optionen, beide Aggro-Häkchen und die Aggro-Warnung im und außerhalb des eigenen Kampfs. Neu in 0.2.0: die abschaltbaren Schwellen, das Blinken und `/ho watch` sind außerhalb von Dungeons ausprobiert; `/ho watch` im Dungeon und der Trink-Hinweis bei einem so gewählten Spieler sind noch nicht getestet. Andere Spielversionen werden nicht unterstützt.
+Auf WoW Forever im Spiel ausprobiert, auch in einem Dungeon: Fenster, Manabalken, Prozentwert, alle drei Farben, Trink-Hinweis (auch mit herbeigezaubertem Wasser), Ziehen, Größe, Fixieren, Optionen, beide Aggro-Häkchen und die Aggro-Warnung im und außerhalb des eigenen Kampfs. Neu in 0.2.0: die abschaltbaren Schwellen, das Blinken und `/ho watch` sind außerhalb von Dungeons ausprobiert; `/ho watch` im Dungeon und der Trink-Hinweis bei einem so gewählten Spieler sind noch nicht getestet. Auf Retail 12.1.7 wurde Version 0.2.0 im Spiel ausprobiert und lief ohne Probleme. Andere Spielversionen werden nicht unterstützt.
 
 ## Lizenz
 
